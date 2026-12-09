@@ -1,0 +1,55 @@
+services:
+
+  db:
+    image: mysql:8.4
+    command: 
+      - --innodb-use-native-aio=0
+    container_name: db
+    restart: always
+    tty: true
+    environment:
+      - MYSQL_DATABASE=desafiodb
+      - MYSQL_ROOT_PASSWORD=root
+    networks:
+      - desafio-network
+    healthcheck:
+      test: ["CMD", "mysql", "-h", "127.0.0.1", "-uroot", "-proot", "desafiodb", "-e",
+        "CREATE TABLE IF NOT EXISTS people (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          name VARCHAR(255)
+        );"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: 
+      context: node
+    entrypoint: node index.js
+    container_name: app
+    tty: true
+    volumes:
+      - ./node:/usr/src/app
+      - /usr/src/app/node_modules
+    networks:
+      - desafio-network
+    depends_on:
+      db:
+        condition: service_healthy
+
+  nginx:
+    build: 
+      context: nginx
+    container_name: nginx
+    tty: true
+    networks:
+      - desafio-network
+    ports:
+      - "8080:80"
+    depends_on:
+      app:
+        condition: service_started
+
+networks:
+  desafio-network:
+    driver: bridge
